@@ -663,3 +663,94 @@ def test_round_trip_does_not_route_unmapped_codes_to_serpapi():
     assert fast_flights.call_count == 1
     assert [f["airlines"] for f in mixed["flights"]] == ["United, Lufthansa"]
     assert mixed["ignored_airlines"] == ["XX"]
+
+
+@pytest.mark.parametrize("call, url_kwargs, expected_parameters", [
+    pytest.param(
+        lambda: server.search_one_way_flights(
+            "SFO", "JFK", "2026-12-01", seat_type="business", return_cheapest_only=True, **_INFANT_PARTY,
+        ),
+        {"return_date": None},
+        {
+            "origin": "SFO",
+            "destination": "JFK",
+            "date": "2026-12-01",
+            **_INFANT_PARTY,
+            "seat_type": "business",
+            "return_cheapest_only": True,
+        },
+        id="one-way",
+    ),
+    pytest.param(
+        lambda: server.search_round_trip_flights(
+            "SFO", "JFK", "2026-12-01", "2026-12-08",
+            seat_type="business", max_stops=1, return_cheapest_only=True, **_INFANT_PARTY,
+        ),
+        {"return_date": "2026-12-08"},
+        {
+            "origin": "SFO",
+            "destination": "JFK",
+            "departure_date": "2026-12-01",
+            "return_date": "2026-12-08",
+            **_INFANT_PARTY,
+            "seat_type": "business",
+            "max_stops": 1,
+            "return_cheapest_only": True,
+        },
+        id="round-trip",
+    ),
+])
+def test_empty_scrape_returns_url_and_full_parameters(call, url_kwargs, expected_parameters):
+    with patch.object(server, "get_flights", side_effect=_fake_get_flights([])):
+        empty = _run(call())
+    with patch.object(server, "get_flights", side_effect=_fake_get_flights([_flight("United")])):
+        found = _run(call())
+
+    expected_url = server._make_google_flights_url(
+        "SFO", "JFK", "2026-12-01", seat="business", **_INFANT_PARTY, **url_kwargs
+    )
+    assert empty["message"].startswith("No ")
+    assert empty["google_flights_url"] == expected_url
+    _assert_url_party(empty["google_flights_url"], **_INFANT_PARTY)
+    assert empty["search_parameters"] == expected_parameters
+    assert empty["search_parameters"] == found["search_parameters"]
+    assert "flights" not in empty
+
+
+@pytest.mark.parametrize("kwargs, return_date", [
+    ({}, None),
+    ({"is_round_trip": True, "return_date": "2026-12-08"}, "2026-12-08"),
+])
+@pytest.mark.parametrize("airlines, ignored", [(["UA"], None), (["UA", "XX"], ["XX"])])
+def test_airline_empty_scrape_returns_url_and_full_parameters(kwargs, return_date, airlines, ignored):
+    def search(flights):
+        with patch.object(server, "SERPAPI_ENABLED", False), \
+             patch.object(server, "get_flights", side_effect=_fake_get_flights(flights)):
+            return _run(server.search_flights_by_airline(
+                "SFO", "JFK", "2026-12-01", airlines, max_stops=1, **kwargs, **_INFANT_PARTY,
+            ))
+
+    empty = search([])
+    found = search([_flight("United")])
+
+    expected_url = server._make_google_flights_url(
+        "SFO", "JFK", "2026-12-01", return_date=return_date, seat="economy", **_INFANT_PARTY
+    )
+    assert empty["message"] == "No flights found for specified airlines on 2026-12-01 with max 1 stops."
+    assert empty["google_flights_url"] == expected_url
+    _assert_url_party(empty["google_flights_url"], **_INFANT_PARTY)
+    assert empty["search_parameters"] == {
+        "origin": "SFO",
+        "destination": "JFK",
+        "date": "2026-12-01",
+        "airlines": airlines,
+        "is_round_trip": bool(kwargs),
+        "return_date": return_date,
+        **_INFANT_PARTY,
+        "seat_type": "economy",
+        "max_stops": 1,
+        "return_cheapest_only": False,
+    }
+    assert empty["search_parameters"] == found["search_parameters"]
+    assert empty.get("ignored_airlines") == ignored
+    assert empty.get("ignored_airlines") == found.get("ignored_airlines")
