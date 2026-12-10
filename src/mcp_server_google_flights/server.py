@@ -2517,6 +2517,8 @@ async def generate_google_flights_url(
     return_date: Optional[str] = None,
     adults: int = 1,
     children: int = 0,
+    infants_in_seat: int = 0,
+    infants_on_lap: int = 0,
     seat_type: str = "economy"
 ) -> str:
     """
@@ -2530,6 +2532,8 @@ async def generate_google_flights_url(
         return_date: Return date for round-trip (YYYY-MM-DD format, optional).
         adults: Number of adult passengers (default: 1).
         children: Number of children (default: 0).
+        infants_in_seat: Number of infants in seat (under 2 years, default: 0).
+        infants_on_lap: Number of infants on lap (under 2 years, default: 0).
         seat_type: Fare class - economy/premium_economy/business/first (default: "economy").
 
     Returns:
@@ -2556,6 +2560,10 @@ async def generate_google_flights_url(
             passenger_parts.append(f"{adults} adult{'s' if adults > 1 else ''}")
         if children > 0:
             passenger_parts.append(f"{children} child{'ren' if children > 1 else ''}")
+        if infants_in_seat > 0:
+            passenger_parts.append(f"{infants_in_seat} infant{'s' if infants_in_seat > 1 else ''} in seat")
+        if infants_on_lap > 0:
+            passenger_parts.append(f"{infants_on_lap} infant{'s' if infants_on_lap > 1 else ''} on lap")
         passengers_str = " ".join(passenger_parts) if passenger_parts else "1 adult"
 
         url = _google_flights_query_url(
@@ -2565,6 +2573,8 @@ async def generate_google_flights_url(
             return_date=return_date,
             adults=adults,
             children=children,
+            infants_in_seat=infants_in_seat,
+            infants_on_lap=infants_on_lap,
             seat=seat_type,
         )
 

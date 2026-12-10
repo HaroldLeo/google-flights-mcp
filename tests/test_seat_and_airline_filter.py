@@ -617,6 +617,25 @@ def test_airline_search_keeps_children_and_infants(kwargs, return_date):
         assert error["google_flights_url"] == expected
 
 
+@pytest.mark.parametrize("return_date", [None, "2026-12-08"])
+def test_generate_google_flights_url_keeps_infants(return_date):
+    output = _run(server.generate_google_flights_url(
+        "SFO", "JFK", "2026-12-01", return_date=return_date, **_INFANT_PARTY,
+    ))
+
+    _assert_url_party(output["url"], **_INFANT_PARTY)
+    assert output["url"] == server._make_google_flights_url(
+        "SFO", "JFK", "2026-12-01", return_date=return_date, seat="economy", **_INFANT_PARTY
+    )
+    assert output["trip_details"]["passengers"] == "2 adults 1 child 1 infant in seat 1 infant on lap"
+
+    lap_only = _run(server.generate_google_flights_url(
+        "SFO", "JFK", "2026-12-01", return_date=return_date, adults=2, infants_on_lap=2,
+    ))
+    _assert_url_party(lap_only["url"], adults=2, infants_on_lap=2)
+    assert lap_only["trip_details"]["passengers"] == "2 adults 2 infants on lap"
+
+
 def test_serpapi_airline_filter_keeps_children_and_infants():
     serpapi_output = json.dumps({"flights": [], "data_source": "SerpApi (fallback)"})
     with patch.object(server, "SERPAPI_ENABLED", True), \
