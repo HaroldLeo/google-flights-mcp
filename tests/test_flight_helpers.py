@@ -280,7 +280,7 @@ def test_combine_round_trip_counts_stops_per_leg():
 
 
 def test_google_flights_query_url_rejects_unknown_seat():
-    with pytest.raises(Exception):
+    with pytest.raises(KeyError):
         _google_flights_query_url("SFO", "JFK", "2026-11-02", seat="not-a-cabin")
 
 
