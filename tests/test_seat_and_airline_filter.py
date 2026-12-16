@@ -214,17 +214,24 @@ def test_unmapped_codes_use_serpapi_airline_filter_when_enabled():
     assert output["data_source"] == "SerpApi (fallback)"
     assert serpapi.call_args.kwargs["airlines"] == ["XX", "STAR_ALLIANCE"]
     assert serpapi.call_args.kwargs["seat_type"] == "premium_economy"
-    assert serpapi.call_args.kwargs["max_stops"] == 3
+    # Default tool max_stops=2; translation to SerpApi codes happens inside get_flights_from_serpapi.
+    assert serpapi.call_args.kwargs["max_stops"] == 2
     fast_flights.assert_not_called()
 
 
 @pytest.mark.parametrize("max_stops, serpapi_stops", [(0, 1), (1, 2), (2, 3), (5, None)])
 def test_serpapi_airline_filter_translates_max_stops(max_stops, serpapi_stops):
-    serpapi_output = json.dumps({"flights": [], "data_source": "SerpApi (fallback)"})
+    captured = []
+    payload = {"best_flights": []}
     with patch.object(server, "SERPAPI_ENABLED", True), \
-         patch.object(server, "try_serpapi_fallback", return_value=serpapi_output) as serpapi:
+         patch.object(server, "GoogleSearch", _recording_search(captured, payload), create=True), \
+         patch.object(server, "get_flights") as fast_flights:
         _run(server.search_flights_by_airline("SFO", "JFK", "2026-12-01", ["XX"], max_stops=max_stops))
-    assert serpapi.call_args.kwargs["max_stops"] == serpapi_stops
+    fast_flights.assert_not_called()
+    if serpapi_stops is None:
+        assert "stops" not in captured[0]
+    else:
+        assert captured[0]["stops"] == serpapi_stops
 
 
 def test_serpapi_airline_filter_returns_airline_tool_schema():

@@ -586,9 +586,11 @@ def convert_seat_type_to_serpapi(seat_type: str) -> int:
 
 
 def to_serpapi_stops(max_stops: Optional[int]) -> Optional[int]:
-    """Convert a 0/1/2 max-stops value to SerpApi `stops` (1=nonstop, 2=<=1 stop, 3=<=2 stops).
+    """Convert a tool-level 0/1/2 max-stops value to SerpApi `stops` (1=nonstop, 2=<=1 stop, 3=<=2 stops).
 
     Returns None (SerpApi default: any number of stops) for values outside 0-2.
+    Callers must pass tool-level max_stops into get_flights_from_serpapi / try_serpapi_fallback;
+    those helpers apply this translation once.
     """
     if max_stops is None or not 0 <= max_stops <= 2:
         return None
@@ -620,7 +622,8 @@ def get_flights_from_serpapi(
         infants_in_seat: Number of infants with seat (<2 years)
         infants_on_lap: Number of lap infants (<2 years)
         seat_type: Cabin class
-        max_stops: SerpApi `stops` code from to_serpapi_stops (1, 2, or 3), or None
+        max_stops: Tool-level maximum stops (0, 1, or 2), or None for any.
+            Translated here via to_serpapi_stops before the SerpApi request.
         airlines: List of airline codes to filter by
 
     Returns:
@@ -630,7 +633,6 @@ def get_flights_from_serpapi(
         return None
 
     try:
-        # Build search parameters
         params = {
             "engine": "google_flights",
             "api_key": SERPAPI_API_KEY,
@@ -641,17 +643,14 @@ def get_flights_from_serpapi(
             "hl": "en",
         }
 
-        # Flight type
         if return_date:
-            params["type"] = 1  # Round trip
+            params["type"] = 1
             params["return_date"] = return_date
         else:
-            params["type"] = 2  # One way
+            params["type"] = 2
 
-        # Travel class
         params["travel_class"] = convert_seat_type_to_serpapi(seat_type)
 
-        # Passengers
         if adults > 1:
             params["adults"] = adults
         if children > 0:
@@ -661,15 +660,13 @@ def get_flights_from_serpapi(
         if infants_on_lap > 0:
             params["infants_on_lap"] = infants_on_lap
 
-        # Filters
-        if max_stops is not None:
-            params["stops"] = max_stops
+        serpapi_stops = to_serpapi_stops(max_stops)
+        if serpapi_stops is not None:
+            params["stops"] = serpapi_stops
 
         if airlines and len(airlines) > 0:
-            # SerpApi uses comma-separated airline codes
             params["include_airlines"] = ",".join(airlines)
 
-        # Execute search
         search = GoogleSearch(params)
         results = search.get_dict()
 
@@ -915,8 +912,7 @@ def try_serpapi_fallback(
 ) -> Optional[str]:
     """Try to fetch flights using SerpApi as a fallback.
 
-    ``max_stops`` is a SerpApi ``stops`` code (see ``to_serpapi_stops``), not the
-    tool's 0/1/2 value. Returns JSON string if successful, None if failed.
+    Returns JSON string if successful, None if failed.
     """
     if not SERPAPI_ENABLED:
         return None
@@ -1959,7 +1955,7 @@ async def search_round_trip_flights(
             seat_type=seat_type,
             return_cheapest_only=return_cheapest_only,
             max_results=max_results,
-            max_stops=to_serpapi_stops(max_stops),
+            max_stops=max_stops,
             not_found_note=f"Round-trip searches with max {max_stops} stops may not return results via scraping. Try max_stops=0 or 1 for better reliability, or click the URL below to view flights in your browser.",
             search_parameters={
                 "origin": origin,
@@ -1989,7 +1985,7 @@ async def search_round_trip_flights(
             seat_type=seat_type,
             return_cheapest_only=return_cheapest_only,
             max_results=max_results,
-            max_stops=to_serpapi_stops(max_stops),
+            max_stops=max_stops,
             log_traceback=True,
         )
 
@@ -2385,7 +2381,7 @@ async def search_flights_by_airline(
                 infants_in_seat=infants_in_seat,
                 infants_on_lap=infants_on_lap,
                 seat_type=seat_type,
-                max_stops=to_serpapi_stops(max_stops),
+                max_stops=max_stops,
                 airlines=query_airlines,
                 return_cheapest_only=return_cheapest_only,
                 max_results=max_results,
