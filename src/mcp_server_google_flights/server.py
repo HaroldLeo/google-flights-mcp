@@ -832,13 +832,19 @@ def combine_outbound_and_return_flights(
         overall_departure = outbound_flight.get("departure_time")
         overall_arrival = return_flight.get("arrival_time")
 
-        outbound_airlines = outbound_flight.get("airlines", "")
-        return_airlines = return_flight.get("airlines", "")
-        all_airlines = (
-            f"{outbound_airlines}, {return_airlines}"
-            if return_airlines != outbound_airlines
-            else outbound_airlines
-        )
+        # normalize_serpapi_flight stores None when a leg has no airline name;
+        # .get(..., "") still returns None when the key is present, so only join
+        # non-empty names (and keep None when neither side has one).
+        outbound_airlines = outbound_flight.get("airlines") or None
+        return_airlines = return_flight.get("airlines") or None
+        if (
+            outbound_airlines
+            and return_airlines
+            and outbound_airlines != return_airlines
+        ):
+            all_airlines = f"{outbound_airlines}, {return_airlines}"
+        else:
+            all_airlines = outbound_airlines or return_airlines
 
         return {
             "price": total_price,
