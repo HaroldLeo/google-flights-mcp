@@ -185,7 +185,8 @@ def test_scraper_failure_without_fallback_results_returns_url_payload(tool, exc,
         assert seen[0]["max_stops"] is None
     else:
         assert seen[0]["return_date"] == "2026-12-08"
-        assert seen[0]["max_stops"] == server.to_serpapi_stops(1)
+        # Tool-level max_stops; get_flights_from_serpapi translates to SerpApi codes.
+        assert seen[0]["max_stops"] == 1
 
     expected = _expected_without_fallback(tool, exc, serpapi_enabled)
     assert raw == json.dumps(expected)
