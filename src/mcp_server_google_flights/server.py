@@ -1,4 +1,3 @@
-
 #!/usr/bin/env python
 import json
 import datetime
@@ -53,12 +52,12 @@ SERPAPI_API_KEY = os.getenv("SERPAPI_API_KEY")
 SERPAPI_ENABLED = SERPAPI_AVAILABLE and SERPAPI_API_KEY is not None
 
 if SERPAPI_ENABLED:
-    print(f"[SerpApi] Fallback enabled with API key", file=sys.stderr)
+    print("[SerpApi] Fallback enabled with API key", file=sys.stderr)
 else:
     if not SERPAPI_AVAILABLE:
-        print(f"[SerpApi] Not available - install google-search-results", file=sys.stderr)
+        print("[SerpApi] Not available - install google-search-results", file=sys.stderr)
     elif not SERPAPI_API_KEY:
-        print(f"[SerpApi] API key not configured - set SERPAPI_API_KEY env var for fallback support", file=sys.stderr)
+        print("[SerpApi] API key not configured - set SERPAPI_API_KEY env var for fallback support", file=sys.stderr)
 
 class InvalidDateFormat(ValueError):
     pass
@@ -1946,7 +1945,7 @@ async def search_round_trip_flights(
 
     except InvalidDateFormat:
          log_error(TOOL, "ValueError", "Invalid date format provided. Use YYYY-MM-DD")
-         error_payload = {"error": {"message": f"Invalid date format provided. Use YYYY-MM-DD.", "type": "ValueError"}}
+         error_payload = {"error": {"message": "Invalid date format provided. Use YYYY-MM-DD.", "type": "ValueError"}}
          return json.dumps(error_payload)
     except FlightsNotFound as e:
         return _fallback_or_flights_url(
@@ -2068,7 +2067,7 @@ async def search_round_trips_in_date_range(
         end_date = parse_iso_date(end_date_str).date()
     except InvalidDateFormat:
         # Return structured error
-        error_payload = {"error": {"message": f"Invalid date format. Use YYYY-MM-DD.", "type": "ValueError"}}
+        error_payload = {"error": {"message": "Invalid date format. Use YYYY-MM-DD.", "type": "ValueError"}}
         return json.dumps(error_payload)
 
     if start_date > end_date:
@@ -2102,7 +2101,7 @@ async def search_round_trips_in_date_range(
     total_combinations = 0
     date_pairs_to_check = []
     for i, depart_date in enumerate(date_list):
-        for j, return_date in enumerate(date_list[i:]):
+        for return_date in date_list[i:]:
             stay_duration = (return_date - depart_date).days
             valid_stay = True
             if min_stay_days is not None and stay_duration < min_stay_days:
@@ -2490,7 +2489,7 @@ async def search_flights_by_airline(
 
     except InvalidDateFormat:
         log_error(TOOL, "ValueError", "Invalid date format. Use YYYY-MM-DD")
-        return json.dumps({"error": {"message": f"Invalid date format. Use YYYY-MM-DD.", "type": "ValueError"}})
+        return json.dumps({"error": {"message": "Invalid date format. Use YYYY-MM-DD.", "type": "ValueError"}})
     except FlightsNotFound as e:
         error_msg = str(e)
         log_error(TOOL, type(e).__name__, error_msg)
@@ -2606,7 +2605,7 @@ async def generate_google_flights_url(
             seat=seat_type,
         )
 
-        log_info(TOOL, f"URL generated successfully")
+        log_info(TOOL, "URL generated successfully")
 
         output_data = {
             "url": url,
@@ -2626,7 +2625,7 @@ async def generate_google_flights_url(
 
     except InvalidDateFormat:
         log_error(TOOL, "ValueError", "Invalid date format. Use YYYY-MM-DD")
-        return json.dumps({"error": {"message": f"Invalid date format. Use YYYY-MM-DD.", "type": "ValueError"}})
+        return json.dumps({"error": {"message": "Invalid date format. Use YYYY-MM-DD.", "type": "ValueError"}})
     except Exception as e:
         log_error(TOOL, type(e).__name__, str(e))
         log_debug(TOOL, "traceback", traceback.format_exc())
