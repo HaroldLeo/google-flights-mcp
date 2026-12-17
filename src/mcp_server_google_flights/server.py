@@ -1567,7 +1567,7 @@ def reliable_search_strategy() -> str:
 
 ### Problem: HTTP / scraping failures
 **Solution:** Retry, or set `SERPAPI_API_KEY` for automatic fallback on `search_one_way_flights` and `search_round_trip_flights`
-**Why:** Google may block or rate-limit scrapers; SerpApi is more consistent. Date-range and airline-filtered searches do not call SerpApi.
+**Why:** Google may block or rate-limit scrapers; SerpApi is more consistent. Date-range searches do not call SerpApi; `search_flights_by_airline` uses it for one-way searches with airline codes outside the built-in table.
 
 ### Problem: Searches Timing Out
 **Try:** Reduce date ranges, especially for search_round_trips_in_date_range
@@ -2285,7 +2285,7 @@ async def search_flights_by_airline(
         compact_mode: If True, scraper results omit segments and carbon emissions (saves ~40% tokens, default: False). SerpApi fallback responses are unchanged and still include those fields.
 
     Example Args:
-        {"origin": "SFO", "destination": "TYO", "date": "2026-02-20", "airlines": ["UA"]}
+        {"origin": "SFO", "destination": "TYO", "date": "2027-07-20", "airlines": ["UA"]}
         {"origin": "SFO", "destination": "JFK", "date": "2027-07-20", "airlines": ["UA", "AA"]}
         {"origin": "SFO", "destination": "JFK", "date": "2027-07-20", "airlines": ["STAR_ALLIANCE"], "max_stops": 0}
     """
@@ -2550,7 +2550,7 @@ async def generate_google_flights_url(
 ) -> str:
     """
     Generate a Google Flights search URL that opens in the browser.
-    Creates search URLs using natural language queries.
+    Encodes trip parameters into a Google Flights TFS search URL.
 
     Args:
         origin: Origin airport code (e.g., "SFO").
