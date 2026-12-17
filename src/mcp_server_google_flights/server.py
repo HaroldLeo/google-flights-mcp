@@ -882,13 +882,16 @@ def convert_serpapi_response(serpapi_result: Dict) -> List[Dict]:
     best_flights = serpapi_result.get("best_flights", [])
     for flight in best_flights:
         normalized = normalize_serpapi_flight(flight, is_best=True)
-        flights.append(normalized)
+        # Skip entries that failed to normalize (already logged in normalize_serpapi_flight)
+        if "error" not in normalized:
+            flights.append(normalized)
 
     # Then process other_flights
     other_flights = serpapi_result.get("other_flights", [])
     for flight in other_flights:
         normalized = normalize_serpapi_flight(flight, is_best=False)
-        flights.append(normalized)
+        if "error" not in normalized:
+            flights.append(normalized)
 
     return flights
 
