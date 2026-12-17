@@ -9,6 +9,7 @@ from mcp_server_google_flights.server import (
     _make_google_flights_url,
     cap_results,
     combine_outbound_and_return_flights,
+    convert_serpapi_response,
     flight_to_dict,
     format_datetime,
     generate_google_flights_url,
@@ -202,6 +203,31 @@ def test_flight_to_dict_duration_ignores_timezone_skewed_wall_clock():
     assert payload["total_duration"] == "5h 30m"
 
 
+def _serpapi_flight_entry(origin, destination, price, airline="United", flight_number="UA 100"):
+    return {
+        "flights": [
+            {
+                "departure_airport": {
+                    "id": origin,
+                    "name": f"{origin} Airport",
+                    "time": "2026-11-02 08:15",
+                },
+                "arrival_airport": {
+                    "id": destination,
+                    "name": f"{destination} Airport",
+                    "time": "2026-11-02 16:45",
+                },
+                "duration": 330,
+                "airline": airline,
+                "flight_number": flight_number,
+            }
+        ],
+        "price": price,
+        "type": "One way",
+        "total_duration": 330,
+    }
+
+
 def test_normalize_serpapi_flight_keeps_departure_token():
     payload = normalize_serpapi_flight(
         {
@@ -232,6 +258,35 @@ def test_normalize_serpapi_flight_keeps_departure_token():
     assert payload["departure_token"] == "token-abc"
     assert payload["segments"][0]["duration"] == "5h 30m"
     assert payload["total_duration"] == "5h 30m"
+
+
+def test_convert_serpapi_response_skips_failed_normalizations():
+    # departure_airport as a string triggers AttributeError inside normalize_serpapi_flight
+    malformed = {
+        "flights": [
+            {
+                "departure_airport": "SFO",
+                "arrival_airport": {"id": "JFK", "name": "New York"},
+            }
+        ],
+        "price": 99,
+    }
+    best = _serpapi_flight_entry("SFO", "JFK", 450, flight_number="UA 100")
+    other = _serpapi_flight_entry("SFO", "EWR", 380, airline="Delta", flight_number="DL 200")
+
+    flights = convert_serpapi_response(
+        {
+            "best_flights": [best, malformed],
+            "other_flights": [malformed, other],
+        }
+    )
+
+    assert len(flights) == 2
+    assert all("error" not in flight for flight in flights)
+    assert [flight["is_best_flight"] for flight in flights] == [True, False]
+    assert [flight["price"] for flight in flights] == [450, 380]
+    assert flights[0]["segments"][0]["to"]["airport_code"] == "JFK"
+    assert flights[1]["segments"][0]["to"]["airport_code"] == "EWR"
 
 
 def test_combine_round_trip_uses_return_selection_price():
