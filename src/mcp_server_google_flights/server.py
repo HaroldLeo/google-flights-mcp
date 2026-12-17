@@ -1715,6 +1715,17 @@ async def search_one_way_flights(
             infants_in_seat=infants_in_seat, infants_on_lap=infants_on_lap,
             seat=seat_type,
         )
+        search_parameters = {
+            "origin": origin,
+            "destination": destination,
+            "date": date,
+            "adults": adults,
+            "children": children,
+            "infants_in_seat": infants_in_seat,
+            "infants_on_lap": infants_on_lap,
+            "seat_type": seat_type,
+            "return_cheapest_only": return_cheapest_only
+        }
 
         if result:
             log_info(TOOL, f"Found {len(result)} flight(s)")
@@ -1732,17 +1743,7 @@ async def search_one_way_flights(
                 ]
 
             output_data = {
-                "search_parameters": {
-                    "origin": origin,
-                    "destination": destination,
-                    "date": date,
-                    "adults": adults,
-                    "children": children,
-                    "infants_in_seat": infants_in_seat,
-                    "infants_on_lap": infants_on_lap,
-                    "seat_type": seat_type,
-                    "return_cheapest_only": return_cheapest_only
-                },
+                "search_parameters": search_parameters,
                 "flights": processed_flights,
                 "booking_url": google_flights_url
             }
@@ -1757,7 +1758,8 @@ async def search_one_way_flights(
         else:
             return json.dumps({
                 "message": f"No flights found for {origin} -> {destination} on {date}.",
-                "search_parameters": { "origin": origin, "destination": destination, "date": date, "adults": adults, "seat_type": seat_type }
+                "search_parameters": search_parameters,
+                "google_flights_url": google_flights_url,
              })
 
     except InvalidDateFormat:
@@ -1888,6 +1890,19 @@ async def search_round_trip_flights(
             infants_in_seat=infants_in_seat, infants_on_lap=infants_on_lap,
             seat=seat_type,
         )
+        search_parameters = {
+            "origin": origin,
+            "destination": destination,
+            "departure_date": departure_date,
+            "return_date": return_date,
+            "adults": adults,
+            "children": children,
+            "infants_in_seat": infants_in_seat,
+            "infants_on_lap": infants_on_lap,
+            "seat_type": seat_type,
+            "max_stops": max_stops,
+            "return_cheapest_only": return_cheapest_only
+        }
 
         if result:
             log_info(TOOL, f"Found {len(result)} round-trip option(s)")
@@ -1912,19 +1927,7 @@ async def search_round_trip_flights(
                 ]
 
             output_data = {
-                "search_parameters": {
-                    "origin": origin,
-                    "destination": destination,
-                    "departure_date": departure_date,
-                    "return_date": return_date,
-                    "adults": adults,
-                    "children": children,
-                    "infants_in_seat": infants_in_seat,
-                    "infants_on_lap": infants_on_lap,
-                    "seat_type": seat_type,
-                    "max_stops": max_stops,
-                    "return_cheapest_only": return_cheapest_only
-                },
+                "search_parameters": search_parameters,
                 "flights": processed_flights,
                 "booking_url": google_flights_url,
                 "round_trip_note": (
@@ -1937,7 +1940,8 @@ async def search_round_trip_flights(
         else:
              return json.dumps({
                 "message": f"No round trip flights found for {origin} <-> {destination} from {departure_date} to {return_date} with max {max_stops} stops.",
-                 "search_parameters": { "origin": origin, "destination": destination, "departure_date": departure_date, "return_date": return_date, "adults": adults, "seat_type": seat_type, "max_stops": max_stops }
+                 "search_parameters": search_parameters,
+                 "google_flights_url": google_flights_url,
             })
 
     except InvalidDateFormat:
@@ -2475,10 +2479,14 @@ async def search_flights_by_airline(
                 output_data["ignored_airlines"] = unrecognized_airlines
             return json.dumps(output_data, indent=2)
         else:
-            return json.dumps({
+            output_data = {
                 "message": f"No flights found for specified airlines on {date} with max {max_stops} stops.",
-                "search_parameters": {"origin": origin, "destination": destination, "date": date, "airlines": airlines_list, "max_stops": max_stops}
-            })
+                "search_parameters": search_parameters,
+                "google_flights_url": google_flights_url,
+            }
+            if unrecognized_airlines:
+                output_data["ignored_airlines"] = unrecognized_airlines
+            return json.dumps(output_data)
 
     except InvalidDateFormat:
         log_error(TOOL, "ValueError", "Invalid date format. Use YYYY-MM-DD")
