@@ -279,6 +279,73 @@ def test_combine_round_trip_counts_stops_per_leg():
     assert combined["stops"] == 1
 
 
+def test_combine_airlines_skips_none_on_one_side():
+    outbound = {
+        "price": 450,
+        "airlines": None,
+        "flight_type": "Round trip",
+        "segments": [{"segment_number": 1}],
+    }
+    returning = {
+        "price": 520,
+        "airlines": "United",
+        "flight_type": "Round trip",
+        "segments": [{"segment_number": 1}],
+    }
+
+    outbound_missing = combine_outbound_and_return_flights(outbound, returning)
+    return_missing = combine_outbound_and_return_flights(returning, outbound)
+
+    assert outbound_missing["airlines"] == "United"
+    assert return_missing["airlines"] == "United"
+
+
+def test_combine_airlines_both_none_stays_none():
+    outbound = {
+        "price": 450,
+        "airlines": None,
+        "flight_type": "Round trip",
+        "segments": [{"segment_number": 1}],
+    }
+    returning = {
+        "price": 520,
+        "airlines": None,
+        "flight_type": "Round trip",
+        "segments": [{"segment_number": 1}],
+    }
+
+    combined = combine_outbound_and_return_flights(outbound, returning)
+
+    assert combined["airlines"] is None
+
+
+def test_combine_airlines_both_set_equal_and_differ():
+    same_outbound = {
+        "price": 450,
+        "airlines": "United",
+        "flight_type": "Round trip",
+        "segments": [{"segment_number": 1}],
+    }
+    same_return = {
+        "price": 520,
+        "airlines": "United",
+        "flight_type": "Round trip",
+        "segments": [{"segment_number": 1}],
+    }
+    differ_return = {
+        "price": 520,
+        "airlines": "Delta",
+        "flight_type": "Round trip",
+        "segments": [{"segment_number": 1}],
+    }
+
+    equal = combine_outbound_and_return_flights(same_outbound, same_return)
+    differ = combine_outbound_and_return_flights(same_outbound, differ_return)
+
+    assert equal["airlines"] == "United"
+    assert differ["airlines"] == "United, Delta"
+
+
 def test_google_flights_query_url_rejects_unknown_seat():
     with pytest.raises(KeyError):
         _google_flights_query_url("SFO", "JFK", "2026-11-02", seat="not-a-cabin")
